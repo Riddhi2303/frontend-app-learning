@@ -10,9 +10,10 @@ import SidebarContext from '../../../SidebarContext';
 import SidebarSection from './SidebarSection';
 
 describe('<SidebarSection />', () => {
-  let mockHandleSelectSection;
+  let mockOnToggle;
   let store;
   let section;
+  const childContent = 'sequence placeholder';
 
   const initTestStore = async (options) => {
     store = await initializeTestStore(options);
@@ -30,9 +31,12 @@ describe('<SidebarSection />', () => {
           <SidebarContext.Provider value={mockData}>
             <SidebarSection
               section={section}
-              handleSelectSection={mockHandleSelectSection}
+              isOpen={false}
+              onToggle={mockOnToggle}
               {...props}
-            />
+            >
+              <li>{childContent}</li>
+            </SidebarSection>
           </SidebarContext.Provider>
         </IntlProvider>
       </AppProvider>
@@ -40,26 +44,19 @@ describe('<SidebarSection />', () => {
   };
 
   beforeEach(() => {
-    mockHandleSelectSection = jest.fn();
+    mockOnToggle = jest.fn();
   });
 
   it('renders correctly when section is incomplete', async () => {
-    const user = userEvent.setup();
     await initTestStore();
     const { getByText, container } = render(<RootWrapper />);
 
     expect(getByText(section.title)).toBeInTheDocument();
     expect(getByText(`, ${courseOutlineMessages.incompleteSection.defaultMessage}`)).toBeInTheDocument();
     expect(container.querySelector('.text-success')).not.toBeInTheDocument();
-
-    const button = getByText(section.title);
-    await user.click(button);
-    expect(mockHandleSelectSection).toHaveBeenCalledTimes(1);
-    expect(mockHandleSelectSection).toHaveBeenCalledWith(section.id);
   });
 
   it('renders correctly when section is complete', async () => {
-    const user = userEvent.setup();
     await initTestStore();
     const { getByText, getByTestId } = render(
       <RootWrapper section={{ ...section, completionStat: { completed: 4, total: 4 }, complete: true }} />,
@@ -68,10 +65,25 @@ describe('<SidebarSection />', () => {
     expect(getByText(section.title)).toBeInTheDocument();
     expect(getByText(`, ${courseOutlineMessages.completedSection.defaultMessage}`)).toBeInTheDocument();
     expect(getByTestId('check-circle-icon')).toBeInTheDocument();
+  });
 
-    const button = getByText(section.title);
-    await user.click(button);
-    expect(mockHandleSelectSection).toHaveBeenCalledTimes(1);
-    expect(mockHandleSelectSection).toHaveBeenCalledWith(section.id);
+  it('hides its children while collapsed and shows them once open', async () => {
+    await initTestStore();
+    const { queryByText, rerender } = render(<RootWrapper />);
+
+    expect(queryByText(childContent)).not.toBeInTheDocument();
+
+    rerender(<RootWrapper isOpen />);
+    expect(queryByText(childContent)).toBeInTheDocument();
+  });
+
+  it('reports its own id when the header is clicked', async () => {
+    const user = userEvent.setup();
+    await initTestStore();
+    const { getByText } = render(<RootWrapper />);
+
+    await user.click(getByText(section.title));
+    expect(mockOnToggle).toHaveBeenCalledTimes(1);
+    expect(mockOnToggle).toHaveBeenCalledWith(section.id);
   });
 });

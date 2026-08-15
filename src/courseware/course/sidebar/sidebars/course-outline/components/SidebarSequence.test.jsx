@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppProvider } from '@edx/frontend-platform/react';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
@@ -19,6 +19,7 @@ describe('<SidebarSequence />', () => {
   let unit;
   const sequenceDescription = 'sequence test description';
   let mockData;
+  let mockOnToggle;
 
   const initTestStore = async (options) => {
     store = await initializeTestStore(options);
@@ -35,6 +36,10 @@ describe('<SidebarSequence />', () => {
     };
   };
 
+  beforeEach(() => {
+    mockOnToggle = jest.fn();
+  });
+
   function renderWithProvider(props = {}) {
     const { container } = render(
       <AppProvider store={store} wrapWithRouter={false}>
@@ -43,7 +48,8 @@ describe('<SidebarSequence />', () => {
             <MemoryRouter>
               <SidebarSequence
                 courseId={courseId}
-                defaultOpen={false}
+                isOpen={false}
+                onToggle={mockOnToggle}
                 sequence={sequence}
                 activeUnitId={sequence.unitIds[0]}
                 {...props}
@@ -67,10 +73,9 @@ describe('<SidebarSequence />', () => {
   });
 
   it('renders correctly when sequence is not collapsed and complete', async () => {
-    const user = userEvent.setup();
     await initTestStore();
     renderWithProvider({
-      defaultOpen: true,
+      isOpen: true,
       sequence: {
         ...sequence,
         specialExamInfo: sequenceDescription,
@@ -83,11 +88,15 @@ describe('<SidebarSequence />', () => {
     expect(screen.getByText(`, ${courseOutlineMessages.completedAssignment.defaultMessage}`)).toBeInTheDocument();
     expect(screen.getByText(unit.title)).toBeInTheDocument();
     expect(screen.getByText(`, ${messages.incompleteUnit.defaultMessage}`)).toBeInTheDocument();
+  });
+
+  it('reports its own id when the header is clicked', async () => {
+    const user = userEvent.setup();
+    await initTestStore();
+    renderWithProvider({ isOpen: true });
 
     await user.click(screen.getByText(sequence.title));
-    await waitFor(() => {
-      expect(screen.queryByText(unit.title)).not.toBeInTheDocument();
-      expect(screen.queryByText(`, ${messages.incompleteUnit.defaultMessage}`)).not.toBeInTheDocument();
-    });
+    expect(mockOnToggle).toHaveBeenCalledTimes(1);
+    expect(mockOnToggle).toHaveBeenCalledWith(sequence.id);
   });
 });

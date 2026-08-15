@@ -1,14 +1,18 @@
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useIntl } from '@edx/frontend-platform/i18n';
-import { Button, Icon } from '@openedx/paragon';
-import { ChevronRight as ChevronRightIcon } from '@openedx/paragon/icons';
+import { Collapsible } from '@openedx/paragon';
 
 import courseOutlineMessages from '@src/course-home/outline-tab/messages';
 import CompletionIcon from './CompletionIcon';
 import { useCourseOutlineSidebar } from '../hooks';
 
-const SidebarSection = ({ section, handleSelectSection }) => {
+const SidebarSection = ({
+  section,
+  isOpen,
+  onToggle,
+  children,
+}) => {
   const intl = useIntl();
   const {
     id,
@@ -39,17 +43,17 @@ const SidebarSection = ({ section, handleSelectSection }) => {
 
   return (
     <li className="mb-2 course-sidebar-section">
-      <Button
-        variant="tertiary"
-        className={classNames(
-          'd-flex align-items-center w-100 px-4 py-3.5 rounded-0 justify-content-start',
-          { 'bg-info-100': isActiveSection },
-        )}
-        onClick={() => handleSelectSection(id)}
+      <Collapsible
+        className={classNames({ 'active-section': isActiveSection, 'bg-info-100': isActiveSection && !isOpen })}
+        styling="card-lg text-break"
+        title={sectionTitle}
+        open={isOpen}
+        onToggle={() => onToggle(id)}
       >
-        {sectionTitle}
-        <Icon src={ChevronRightIcon} />
-      </Button>
+        <ol className="list-unstyled">
+          {children}
+        </ol>
+      </Collapsible>
     </li>
   );
 };
@@ -65,7 +69,13 @@ SidebarSection.propTypes = {
       total: PropTypes.number,
     }),
   }).isRequired,
-  handleSelectSection: PropTypes.func.isRequired,
+  isOpen: PropTypes.bool.isRequired,
+  onToggle: PropTypes.func.isRequired,
+  children: PropTypes.node,
+};
+
+SidebarSection.defaultProps = {
+  children: null,
 };
 
 export default SidebarSection;

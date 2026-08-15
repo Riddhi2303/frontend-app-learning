@@ -76,12 +76,12 @@ const TabPage = (props) => {
       )}
 
       {/* courseStatus 'failed' and any other unexpected course status. */}
-      {(!['loading', 'loaded', 'denied'].includes(courseStatus)) && (
+      {/* {(!['loading', 'loaded', 'denied'].includes(courseStatus)) && (
         <p className="text-center py-5 mx-auto" style={{ maxWidth: '30em' }}>
           {intl.formatMessage(messages.failure)}
         </p>
-      )}
-      <FooterSlot />
+      )} */}
+      {/* <FooterSlot /> */}
     </>
   );
 };

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useIntl } from '@edx/frontend-platform/i18n';
@@ -24,9 +25,18 @@ const SidebarUnit = ({
   } = unit;
 
   const iconType = isLocked ? UNIT_ICON_TYPES.lock : icon;
+  const unitRef = useRef(null);
+
+  // Keep the unit being viewed visible within the outline's own scroll area, which
+  // matters once the whole course tree is rendered and taller than the panel.
+  useEffect(() => {
+    if (isActive) {
+      unitRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [isActive]);
 
   return (
-    <li className={classNames({ 'bg-info-100': isActive, 'border-top border-light': !isFirst })}>
+    <li ref={unitRef} className={classNames({ 'bg-info-100': isActive, 'border-top border-light': !isFirst })}>
       <UnitLinkWrapper
         {...{
           sequenceId,

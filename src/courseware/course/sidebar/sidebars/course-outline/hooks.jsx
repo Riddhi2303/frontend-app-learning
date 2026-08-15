@@ -1,4 +1,6 @@
-import { useContext, useEffect, useState } from 'react';
+import {
+  useCallback, useContext, useEffect, useRef, useState,
+} from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import { sendTrackEvent, sendTrackingLogEvent } from '@edx/frontend-platform/analytics';
@@ -18,7 +20,65 @@ import {
 } from '@src/courseware/data/selectors';
 import { ID } from './constants';
 
-// eslint-disable-next-line import/prefer-default-export
+/**
+ * Caps the outline panel to the viewport space still available below its top edge.
+ *
+ * The panel is sticky, so that space grows from "viewport minus everything above it"
+ * to the full viewport height once it pins. Without this the panel is always a full
+ * viewport tall and its lower entries sit below the fold, out of reach of its own
+ * scrollbar. Returns a callback ref to attach to the scrolling element.
+ */
+export const useOutlineSidebarMaxHeight = () => {
+  const sidebarRef = useRef(null);
+  const frameRef = useRef(null);
+
+  const updateMaxHeight = useCallback(() => {
+    const sidebar = sidebarRef.current;
+    if (!sidebar) {
+      return;
+    }
+
+    const distanceFromTop = Math.max(sidebar.getBoundingClientRect().top, 0);
+    sidebar.style.setProperty('--outline-sidebar-max-height', `${window.innerHeight - distanceFromTop}px`);
+  }, []);
+
+  // A callback ref rather than a plain one: the tray swaps the loading panel for the
+  // loaded one, and the replacement has to be measured as soon as it is attached.
+  const setSidebarRef = useCallback((node) => {
+    sidebarRef.current = node;
+    updateMaxHeight();
+  }, [updateMaxHeight]);
+
+  useEffect(() => {
+    // Scroll fires far more often than the value can meaningfully change, so coalesce
+    // the reads into one per frame to keep this off the scrolling critical path.
+    const scheduleUpdate = () => {
+      if (frameRef.current !== null) {
+        return;
+      }
+      frameRef.current = window.requestAnimationFrame(() => {
+        frameRef.current = null;
+        updateMaxHeight();
+      });
+    };
+
+    updateMaxHeight();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+
+    return () => {
+      if (frameRef.current !== null) {
+        window.cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
+  }, [updateMaxHeight]);
+
+  return setSidebarRef;
+};
+
 export const useCourseOutlineSidebar = () => {
   const dispatch = useDispatch();
   const isCollapsedOutlineSidebar = window.sessionStorage.getItem('hideCourseOutlineSidebar');

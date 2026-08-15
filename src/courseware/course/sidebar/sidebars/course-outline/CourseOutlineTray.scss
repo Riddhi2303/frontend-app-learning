@@ -1,16 +1,53 @@
+// Slim, unobtrusive scrollbar so the outline doesn't lose width to browser chrome.
+// Firefox and Chrome 121+ honour the standard properties; older WebKit/Blink needs the
+// pseudo-elements, which those newer browsers ignore once scrollbar-width is set.
+@mixin thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: $gray-300 transparent;
+
+    &::-webkit-scrollbar {
+        width: .375rem;
+        height: .375rem;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background-color: $gray-300;
+        border-radius: 62.5rem;
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+        background-color: $gray-500;
+    }
+}
+
 .outline-sidebar-wrapper {
     width: 32.125rem;
     max-width: 100%;
-    overflow: auto;
     position: relative;
     flex-shrink: 0;
+
+    @include thin-scrollbar;
+
+    @media (max-width: -1 + map-get($grid-breakpoints, "xl")) {
+        overflow: auto;
+    }
 }
 
 .outline-sidebar {
+    @include thin-scrollbar;
+
     @media (min-width: map-get($grid-breakpoints, "xl")) {
-        position: absolute;
+        position: sticky;
         left: 0;
         top: 0;
+        // Falls back to the full viewport; JS narrows this to the space actually left
+        // below the sidebar's current top edge, so its last item is never off-screen.
+        max-height: var(--outline-sidebar-max-height, 100vh);
+        overflow-y: auto;
     }
 }
 
@@ -31,7 +68,6 @@
 
 .course-sidebar-section {
     background: $white;
-    border: 1px solid #d7d3d1;
 
     button {
         line-height: 1.75rem;
@@ -62,13 +98,11 @@
         font-size: 1rem;
         line-height: 1.5rem;
 
+        // Section level, the outermost of the three.
         .collapsible-trigger {
             border-radius: 0;
-            padding: map-get($spacers, 3\.5) map-get($spacers, 4) map-get($spacers, 3\.5) map-get($spacers, 5);
-
-            @media (max-width: -1 + map-get($grid-breakpoints, "sm")) {
-                padding-left: map-get($spacers, 4);
-            }
+            padding: map-get($spacers, 3\.5) map-get($spacers, 4);
+            padding-left: 1rem;
 
             &:hover {
                 background-color: $light-500;
@@ -87,16 +121,36 @@
     .collapsible-body {
         padding: 0;
 
-        ol li > a {
-            padding: map-get($spacers, 3\.5) map-get($spacers, 4) map-get($spacers, 3\.5) map-get($spacers, 5\.5);
+        // Subsection level, nested one collapsible deep inside a section.
+        .collapsible-trigger {
+            padding-left: 2rem;
+        }
 
-            @media (max-width: -1 + map-get($grid-breakpoints, "sm")) {
-                padding-left: map-get($spacers, 4\.5);
-            }
+        // Unit level, the leaves of the tree.
+        ol li > a {
+            padding: map-get($spacers, 3\.5) map-get($spacers, 4);
+            padding-left: 3rem;
 
             &:hover {
                 text-decoration: none;
                 background-color: $light-500;
+            }
+        }
+    }
+
+    // Narrow viewports have less room to spend on indentation.
+    @media (max-width: -1 + map-get($grid-breakpoints, "sm")) {
+        li .collapsible-trigger {
+            padding-left: .75rem;
+        }
+
+        .collapsible-body {
+            .collapsible-trigger {
+                padding-left: 1.5rem;
+            }
+
+            ol li > a {
+                padding-left: 2.25rem;
             }
         }
     }

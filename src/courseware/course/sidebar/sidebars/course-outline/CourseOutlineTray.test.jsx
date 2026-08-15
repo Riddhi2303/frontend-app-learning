@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppProvider } from '@edx/frontend-platform/react';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
@@ -19,6 +19,10 @@ describe('<CourseOutlineTray />', () => {
   let unitId;
   let courseId;
   let mockData;
+  // Both levels are collapsible headers now, so they are addressed by the accessible
+  // name the collapsible builds from its title plus the screen-reader completion text.
+  let sectionButtonName;
+  let sequenceButtonName;
 
   const initTestStore = async (options) => {
     store = await initializeTestStore(options);
@@ -33,6 +37,8 @@ describe('<CourseOutlineTray />', () => {
       section = state.courseware.courseOutline.sections[activeSectionId];
       [unitId] = sequence.unitIds;
       unit = state.courseware.courseOutline.units[unitId];
+      sectionButtonName = `${section.title} , ${courseOutlineMessages.incompleteSection.defaultMessage}`;
+      sequenceButtonName = `${sequence.title} , ${courseOutlineMessages.incompleteAssignment.defaultMessage}`;
     }
 
     mockData = {
@@ -81,9 +87,10 @@ describe('<CourseOutlineTray />', () => {
     renderWithProvider();
 
     await expect(screen.queryByText(messages.loading.defaultMessage)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: section.title })).toBeInTheDocument();
+    expect(screen.getByText(messages.courseOutlineTitle.defaultMessage)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: messages.toggleCourseOutlineTrigger.defaultMessage })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `${sequence.title} , ${courseOutlineMessages.incompleteAssignment.defaultMessage}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: sectionButtonName })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: sequenceButtonName })).toBeInTheDocument();
     expect(screen.getByText(unit.title)).toBeInTheDocument();
   });
 
@@ -94,28 +101,65 @@ describe('<CourseOutlineTray />', () => {
     renderWithProvider({ toggleSidebar: mockToggleSidebar });
 
     const collapseBtn = screen.getByRole('button', { name: messages.toggleCourseOutlineTrigger.defaultMessage });
-    const sidebarBackBtn = screen.queryByRole('button', { name: section.title });
-    expect(sidebarBackBtn).toBeInTheDocument();
     expect(collapseBtn).toBeInTheDocument();
 
     await user.click(collapseBtn);
     expect(mockToggleSidebar).toHaveBeenCalledWith(null);
   });
 
-  it('navigates to section or sequence level correctly on click by back/section button', async () => {
+  it('expands the section and sequence holding the active unit by default', async () => {
+    await initTestStore();
+    renderWithProvider();
+
+    // The whole tree is rendered at once, with the path to the active unit already open.
+    expect(screen.getByRole('button', { name: sectionButtonName })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: sequenceButtonName })).toBeInTheDocument();
+    expect(screen.getByText(unit.title)).toBeInTheDocument();
+  });
+
+  it('collapses the whole branch when its section header is clicked again', async () => {
     const user = userEvent.setup();
     await initTestStore();
     renderWithProvider();
 
-    const sidebarBackBtn = screen.queryByRole('button', { name: section.title });
-    expect(sidebarBackBtn).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `${sequence.title} , ${courseOutlineMessages.incompleteAssignment.defaultMessage}` })).toBeInTheDocument();
+    expect(screen.getByText(unit.title)).toBeInTheDocument();
 
-    await user.click(sidebarBackBtn);
-    expect(sidebarBackBtn).not.toBeInTheDocument();
-    expect(screen.queryByText(messages.courseOutlineTitle.defaultMessage)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: sectionButtonName }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: sequenceButtonName })).not.toBeInTheDocument();
+      expect(screen.queryByText(unit.title)).not.toBeInTheDocument();
+    });
 
-    await user.click(screen.getByRole('button', { name: `${section.title} , ${courseOutlineMessages.incompleteSection.defaultMessage}` }));
-    expect(screen.queryByRole('button', { name: section.title })).toBeInTheDocument();
+    // The section header itself stays put, so the branch can be reopened in place.
+    await user.click(screen.getByRole('button', { name: sectionButtonName }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: sequenceButtonName })).toBeInTheDocument();
+    });
+  });
+
+  it('keeps only one sequence expanded at a time', async () => {
+    await initTestStore();
+    const otherSequenceId = section.sequenceIds.find(id => id !== sequence.id);
+
+    if (!otherSequenceId) {
+      return;
+    }
+
+    const user = userEvent.setup();
+    const state = store.getState();
+    const otherSequence = state.courseware.courseOutline.sequences[otherSequenceId];
+    const otherUnit = state.courseware.courseOutline.units[otherSequence.unitIds[0]];
+    renderWithProvider();
+
+    expect(screen.getByText(unit.title)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', {
+      name: `${otherSequence.title} , ${courseOutlineMessages.incompleteAssignment.defaultMessage}`,
+    }));
+
+    await waitFor(() => {
+      expect(screen.getByText(otherUnit.title)).toBeInTheDocument();
+      expect(screen.queryByText(unit.title)).not.toBeInTheDocument();
+    });
   });
 });
